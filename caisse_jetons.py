@@ -25,7 +25,7 @@ except Exception:
 # CONFIG
 # =========================================================
 
-VERSION = "1.2.0"          # à augmenter à chaque mise à jour publiée sur GitHub
+VERSION = "1.2.1"          # à augmenter à chaque mise à jour publiée sur GitHub
 
 app = Flask(__name__)
 
@@ -841,7 +841,7 @@ def index():
     <div style="position:fixed;bottom:12px;left:12px;z-index:40;background:#c0392b;color:white;font-size:20px;font-weight:bold;padding:10px 18px;border-radius:12px;">⚠ Imprimante journal : erreur</div>
     {% endif %}
 
-    <header class="jetons">VENTE DE JETONS — {{ nom }}<a class="config-link" href="/login">⚙ Config</a></header>
+    <header class="jetons"><span style="position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:18px;font-weight:normal;color:#aaa;">v{{ version }}</span>VENTE DE JETONS — {{ nom }}<a class="config-link" href="/login">⚙ Config</a></header>
     <div class="container">
         <div class="jetons-zone">
             {% for c in ['bleu', 'rouge'] %}
@@ -986,7 +986,7 @@ def index():
     }
     </script>
     """, style=STYLE, nom=get_param("nom_compte"), qte=qte, calc=calc, a_des_jetons=a_des_jetons,
-        couleurs=COULEURS, macros=MACROS, billets=BILLETS, monnaie=MONNAIE, derniere=derniere,
+        couleurs=COULEURS, macros=MACROS, billets=BILLETS, monnaie=MONNAIE, derniere=derniere, version=VERSION,
         bancontact=bancontact_dispo(), carte=option_active("pay_carte"),
         alerte_imprimante=(journal_actif() and bool(ERREUR_JOURNAL["texte"])))
 
@@ -1718,15 +1718,15 @@ def ventes():
     <header>HISTORIQUE VENTES</header>
     <div style="padding:20px;">
         <table>
-            <tr><th>N°</th><th>Heure</th><th>🔵</th><th>🔴</th><th>Total</th><th>Paiement</th><th>Rendu</th><th>Statut</th><th>Action</th></tr>
+            <tr><th>N°</th><th>Date</th><th>🔵</th><th>🔴</th><th>Total</th><th>Paiement</th><th>Rendu</th><th>Statut</th><th>Action</th></tr>
             {% for v in rows %}
             <tr {% if v.annulee %}style="opacity:.5;"{% endif %}>
-                <td>{{ v.id }}</td><td>{{ v.date[11:19] }}</td>
+                <td>{{ v.id }}</td><td>{{ v.date }}</td>
                 <td class="jeton-b">{{ v.qte_bleu }}</td><td class="jeton-r">{{ v.qte_rouge }}</td>
                 <td>{{ v.total|euros }}</td><td>{{ v.paiement }}</td>
                 <td>{% if v.paiement == 'ESPECES' and v.rendu %}{{ v.rendu|euros }}{% endif %}</td>
                 <td>{% if v.annulee %}<span style="color:red;">Annulée</span>{% else %}OK{% endif %}</td>
-                <td>{% if not v.annulee %}<a class="btn red" href="/annuler_vente/{{ v.id }}" onclick="return confirm('Annuler la vente n° {{ v.id }} ?');">Annuler</a>{% endif %}</td>
+                <td style="white-space:nowrap;"><a class="btn blue" href="/ticket/{{ v.id }}">Ticket</a>{% if not v.annulee %}<a class="btn red" href="/annuler_vente/{{ v.id }}" onclick="return confirm('Annuler la vente n° {{ v.id }} ?');">Annuler</a>{% endif %}</td>
             </tr>
             {% else %}
             <tr><td colspan="9" style="text-align:center;color:#aaa;">Aucune vente</td></tr>
@@ -1734,6 +1734,45 @@ def ventes():
         </table><br><a class="btn gray" href="/config">Retour</a>
     </div>
     """, style=STYLE, rows=rows)
+
+
+@app.route("/ticket/<int:vente_id>")
+def ticket(vente_id):
+    if not admin_required():
+        return redirect(url_for("login"))
+    conn = db()
+    v = conn.execute("SELECT * FROM ventes WHERE id = ?", (vente_id,)).fetchone()
+    conn.close()
+    if not v:
+        return redirect(url_for("ventes"))
+    return render_template_string("""
+    {{ style|safe }}
+    <header>Ticket de caisse</header>
+    <div style="max-width:520px;margin:auto;padding:20px;">
+        <div style="text-align:center;"><h2>VENTE DE JETONS</h2><p>{{ nom }}</p><p>{{ v.date }}</p><p>Vente n° {{ v.id }}</p></div><hr>
+        {% if v.qte_bleu %}
+        <div style="display:flex;justify-content:space-between;font-size:24px;margin-bottom:8px;">
+            <span class="jeton-b">🔵 Jeton bleu x{{ v.qte_bleu }}</span><span>{{ (v.qte_bleu * v.prix_bleu)|euros }}</span>
+        </div>
+        <div style="font-size:16px;color:#aaa;margin:-6px 0 10px;">{{ v.prix_bleu|euros }} / jeton</div>
+        {% endif %}
+        {% if v.qte_rouge %}
+        <div style="display:flex;justify-content:space-between;font-size:24px;margin-bottom:8px;">
+            <span class="jeton-r">🔴 Jeton rouge x{{ v.qte_rouge }}</span><span>{{ (v.qte_rouge * v.prix_rouge)|euros }}</span>
+        </div>
+        <div style="font-size:16px;color:#aaa;margin:-6px 0 10px;">{{ v.prix_rouge|euros }} / jeton</div>
+        {% endif %}
+        <hr>
+        <h2 style="text-align:right;">Total : {{ v.total|euros }}</h2>
+        <p>Paiement : {{ v.paiement }}</p>
+        {% if v.paiement == 'ESPECES' %}<p>Reçu : {{ v.recu|euros }} — Rendu : {{ v.rendu|euros }}</p>{% endif %}
+        {% if v.annulee %}<h2 style="color:red;text-align:center;">VENTE ANNULÉE</h2>{% endif %}
+        <div class="no-print" style="text-align:center;margin-top:25px;">
+            <button class="btn green" onclick="window.print();">Imprimer</button>
+            <a class="btn gray" href="/ventes">Retour historique</a>
+        </div>
+    </div>
+    """, style=STYLE, v=v, nom=get_param("nom_compte"))
 
 
 @app.route("/annuler_vente/<int:vente_id>")
