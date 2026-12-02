@@ -25,7 +25,7 @@ except Exception:
 # CONFIG
 # =========================================================
 
-VERSION = "1.2.1"          # à augmenter à chaque mise à jour publiée sur GitHub
+VERSION = "1.2.2"          # à augmenter à chaque mise à jour publiée sur GitHub
 
 app = Flask(__name__)
 
@@ -714,11 +714,11 @@ header.jetons { background: #1a3a5c; }
 .config-link:active { background: #777; }
 .container { display: flex; height: calc(100vh - 80px); }
 
-.jetons-zone { flex: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; overflow-y: auto; }
+.jetons-zone { flex: 3; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px; overflow-y: auto; }
 .jeton-card { background: #1d1d1d; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; border-top: 10px solid #555; }
 .jeton-card.bleu { border-top-color: #2d89ef; }
 .jeton-card.rouge { border-top-color: #e74c3c; }
-.jeton-titre { text-align: center; font-size: 32px; font-weight: bold; }
+.jeton-titre { text-align: center; font-size: clamp(22px, 2.6vw, 32px); font-weight: bold; white-space: nowrap; }
 .jeton-prix { text-align: center; font-size: 22px; color: #aaa; margin-top: -8px; }
 .macro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .macro-btn { display: flex; align-items: center; justify-content: center; height: 110px; border-radius: 16px; font-size: 42px; font-weight: bold; color: white; text-decoration: none; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
@@ -726,11 +726,11 @@ header.jetons { background: #1a3a5c; }
 .rouge .macro-btn { background: #c0392b; }
 .macro-btn:active { filter: brightness(1.3); }
 .compteur { display: flex; align-items: center; justify-content: space-between; background: black; border-radius: 14px; padding: 10px; }
-.compteur .qty-btn { width: 110px; font-size: 44px; padding: 16px 0; }
+.compteur .qty-btn { width: 35%; max-width: 110px; font-size: 44px; padding: 16px 0; }
 .compteur-chiffre { font-size: 72px; font-weight: bold; }
 .bleu .compteur-chiffre { color: #3399ff; }
 .rouge .compteur-chiffre { color: #ff4d4d; }
-.sous-total { text-align: right; font-size: 24px; color: #ccc; }
+.sous-total { text-align: right; font-size: 22px; color: #ccc; }
 
 .panier { flex: 2; background: #1d1d1d; padding: 12px; display: flex; flex-direction: column; }
 .panier-list { flex: 1; overflow-y: auto; background: black; padding: 10px; font-size: 26px; border-radius: 12px; }
@@ -753,6 +753,7 @@ header.jetons { background: #1a3a5c; }
 
 .flash { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 100; background: #1e9e3e; color: white; font-size: 34px; font-weight: bold; text-align: center; padding: 20px 40px; border-radius: 20px; box-shadow: 0 6px 20px rgba(0,0,0,.6); pointer-events: none; animation: flashout 2.5s forwards; }
 .flash.flash-long { top: 50%; transform: translate(-50%, -50%); background: #d68910; padding: 40px 60px; font-size: 38px; border: 6px solid white; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); animation-duration: 6s; }
+.flash.flash-long.paye { background: #1e9e3e; animation-duration: 3s; }
 .flash .rendu { font-size: 64px; display: inline-block; margin: 10px 0; white-space: nowrap; }
 @keyframes flashout { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -831,10 +832,11 @@ def index():
     return render_template_string("""
     {{ style|safe }}
     {% if derniere %}
-    <div class="flash {% if derniere.rendu %}flash-long{% endif %}">
+    <div class="flash flash-long {% if not derniere.rendu %}paye{% endif %}">
         ✔ Vente n° {{ derniere.id }} — {{ derniere.total|euros }}{% if derniere.paiement != 'ESPECES' %} ({{ derniere.paiement|lower }}){% endif %}<br>
-        {% if derniere.rendu %}<span class="rendu">À RENDRE : {{ derniere.rendu|euros }}</span><br>{% endif %}
-        <span style="font-size:26px;">🔵 {{ derniere.bleus }} &nbsp; 🔴 {{ derniere.rouges }}</span>
+        {% if derniere.rendu %}<span class="rendu">À RENDRE : {{ derniere.rendu|euros }}</span><br>
+        {% else %}<span class="rendu">RIEN À RENDRE</span><br>{% endif %}
+        <span style="font-size:26px;">🔴 {{ derniere.rouges }} &nbsp; 🔵 {{ derniere.bleus }}</span>
     </div>
     {% endif %}
     {% if alerte_imprimante %}
